@@ -15,7 +15,7 @@ import type { ResolveOptions, ResolvedIdentity, ResolveContext } from './types'
  *
  * @example
  * ```ts
- * import { resolveIdentities } from 'identity-resolver'
+ * import { resolveIdentities } from '@attestto/identity-resolver'
  * import { sns, civic, caip10 } from 'identity-resolver/providers'
  *
  * const identities = await resolveIdentities({
