@@ -7,7 +7,7 @@
  * No hardcoded endpoints — consumer must provide all URLs.
  */
 
-import type { IdentityProvider, ResolvedIdentity, ResolveContext } from 'wallet-identity-resolver'
+import type { IdentityProvider, ResolvedIdentity, ResolveContext } from '@attestto/identity-resolver'
 
 export interface EnsOptions {
   /** DID resolver endpoint for ENS reverse resolution and DID Document checks (required) */

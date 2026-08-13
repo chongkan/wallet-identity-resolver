@@ -10,7 +10,7 @@
  * No hardcoded endpoints — consumer must provide the API URL.
  */
 
-import type { IdentityProvider, ResolvedIdentity, ResolveContext } from 'identity-resolver'
+import type { IdentityProvider, ResolvedIdentity, ResolveContext } from '@attestto/identity-resolver'
 
 // ---------------------------------------------------------------------------
 // Options

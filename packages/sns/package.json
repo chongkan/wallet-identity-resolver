@@ -30,10 +30,10 @@
   "license": "MIT",
   "author": "Eduardo Chongkan",
   "peerDependencies": {
-    "identity-resolver": ">=0.2.0"
+    "@attestto/identity-resolver": "workspace:*"
   },
   "devDependencies": {
-    "identity-resolver": ">=0.2.0",
+    "@attestto/identity-resolver": "workspace:*",
     "tsup": "^8.0.0",
     "typescript": "^5.4.0"
   }

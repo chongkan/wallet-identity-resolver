@@ -1,0 +1,145 @@
+# identity-resolver
+
+> Given a wallet address and chain, discover all DIDs, SBTs, attestations, and credentials attached to it. Pluggable providers, unified result.
+
+Part of the [Attestto Open](https://attestto.org) ecosystem.
+
+## What it is
+
+This is the **identity middleware that runs after wallet connection**. WalletConnect, Phantom, and Wagmi give you an address and a signer — they stop there. `identity-resolver` takes that address and resolves the full identity graph: DIDs, SNS domains, KYC credentials, Civic passes, Soulbound Tokens, vLEI attestations.
+
+Think of it as DNS for compliance. Input: a wallet address. Output: who this address actually is.
+
+## Not a wallet connector
+
+| | WalletConnect / Phantom / Wagmi | identity-resolver |
+|---|---|---|
+| Purpose | Connect wallet, sign transactions | Resolve identity from an address |
+| Input | User action (QR, click) | Wallet address (string) |
+| Output | Signer + address | DIDs, KYC status, credentials, SBTs |
+| When | Before any interaction | After wallet connection |
+| Compliance | None | FATF Travel Rule, eIDAS 2.0, GLEIF vLEI |
+
+## Install
+
+```bash
+# Core engine (required)
+npm install identity-resolver
+
+# Provider plugins (install only what you need)
+npm install @attestto/wir-sns        # SNS .sol domains → did:sns
+npm install @attestto/wir-ens        # ENS .eth domains → did:ens
+npm install @attestto/wir-attestto-creds  # Attestto KYC VCs + SBTs
+npm install @attestto/wir-civic      # Civic Pass gateway tokens
+npm install @attestto/wir-sas        # Solana Attestation Service
+```
+
+## Quick start
+
+```typescript
+import { resolveIdentities } from 'identity-resolver'
+import { SNSProvider } from '@attestto/wir-sns'
+import { AttesttoCredsProvider } from '@attestto/wir-attestto-creds'
+
+const identities = await resolveIdentities({
+  address: '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+  chain: 'solana',
+  providers: [
+    new SNSProvider(),
+    new AttesttoCredsProvider(),
+  ],
+})
+
+// identities: ResolvedIdentity[]
+// Each entry: { type, did, displayName, credentials, metadata, provider }
+
+// Example result:
+// [
+//   { type: 'sns', did: 'did:sns:alice.sol', displayName: 'alice.sol', ... },
+//   { type: 'attestto-creds', did: 'did:web:...', credentials: [KYC VC, SBT], ... },
+// ]
+```
+
+## caip10 fallback
+
+If no provider resolves an identity, the engine automatically falls back to a `caip10` universal address format:
+
+```
+caip10:solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:mainnet-beta
+```
+
+This guarantees a result for any address on any chain, even with no identity attached.
+
+## Monorepo packages
+
+```
+packages/
+  core/           → identity-resolver         engine + caip10 fallback
+  sns/            → @attestto/wir-sns          SNS .sol domains → did:sns
+  ens/            → @attestto/wir-ens          ENS .eth domains → did:ens
+  attestto-creds/ → @attestto/wir-attestto-creds  Attestto KYC VCs + SBTs
+  civic/          → @attestto/wir-civic        Civic Pass gateway tokens
+  sas/            → @attestto/wir-sas          Solana Attestation Service attestations
+```
+
+## Provider interface
+
+Build a custom provider by implementing `IdentityProvider`:
+
+```typescript
+import type { IdentityProvider, ResolvedIdentity } from 'identity-resolver'
+
+class MyProvider implements IdentityProvider {
+  name = 'my-registry'
+
+  async resolve(address: string, chain: string): Promise<ResolvedIdentity[]> {
+    // look up address in your registry
+    // return [] if nothing found (never throw — let other providers run)
+    return [{ type: 'my-registry', did: '...', displayName: '...', ... }]
+  }
+}
+```
+
+Provider order determines priority in the result array — consumers can sort, filter, or take the first match.
+
+## Key types
+
+```typescript
+interface ResolvedIdentity {
+  type: string                          // 'sns' | 'ens' | 'attestto-creds' | 'civic' | 'sas' | 'caip10'
+  did: string                           // resolved DID
+  displayName?: string                  // human-readable alias (e.g. 'alice.sol')
+  credentials?: VerifiableCredential[]  // attached VCs (KYC, SBT, etc.)
+  metadata?: Record<string, unknown>    // provider-specific extra data
+  provider: string                      // which provider resolved this
+}
+
+interface ResolveOptions {
+  address: string
+  chain: 'solana' | 'ethereum' | string
+  providers: IdentityProvider[]
+  timeout?: number          // ms per provider (default: 5000)
+  fallback?: boolean        // include caip10 fallback if no match (default: true)
+}
+```
+
+## The three-step identity stack
+
+```
+1. WalletConnect / Phantom     → address + signer
+2. identity-resolver           → DIDs, KYC, credentials, SBTs  ← this package
+3. id-wallet-adapter           → request VP → verify proof chain
+```
+
+## Related packages
+
+| Package | Purpose |
+|---|---|
+| `@attestto/id-wallet-adapter` | Request and verify VPs from browser credential wallets (step 3) |
+| `vLei-Solana-Bridge` | Writes vLEI attestations that `@attestto/wir-sas` reads |
+| `did-sns-spec` | `did:sns` DID method — resolved by `@attestto/wir-sns` |
+| `@attestto-com/vc-sdk` | Verify credentials returned by `@attestto/wir-attestto-creds` |
+
+## License
+
+Apache 2.0 — [Attestto Open](https://attestto.org)

@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: ['**']
   pull_request:
-    branches: [main, develop]
+    branches: ['**']
 
 jobs:
   build:
@@ -13,18 +13,53 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Node from .nvmrc, so local and CI cannot disagree. They did: this file
+      # pinned Node 20 while `version: latest` resolved to pnpm 11, which
+      # requires Node >= 22.13 and loads `node:sqlite`. Install died with
+      # ERR_UNKNOWN_BUILTIN_MODULE before running a single step. That failure
+      # was invisible until the lockfile was fixed, because install had never
+      # got far enough to reach it.
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
 
+      # Pinned to a major, NOT `latest`. `latest` is how a pipeline that passed
+      # yesterday breaks today without anyone touching it, and pnpm 11 dropping
+      # Node 20 support is exactly that.
       - uses: pnpm/action-setup@v4
         with:
-          version: latest
+          version: 10
 
       - run: pnpm install --frozen-lockfile
 
+      # The five provider packages type-check against @attestto/identity-resolver's
+      # GENERATED declarations (`dist/index.d.ts`), not against its source, so
+      # `tsc --noEmit` cannot resolve them until core has been built. A fresh
+      # checkout has no dist/, so lint failed here with TS2307 while passing on
+      # any machine that had built once. This is not the full build, which runs
+      # after the tests; it is a prerequisite of linting at all.
+      - name: Build core (the providers type-check against its declarations)
+        run: pnpm --filter @attestto/identity-resolver run build
+
+      # Runs FIRST and deliberately: it proves the gates below can fail, by
+      # seeding a violation of each one and requiring a non-zero exit. This repo
+      # is the reason that matters. `pnpm install --frozen-lockfile` failed on
+      # the very commit that introduced this workflow, so every step below it
+      # had never executed once. A pipeline that cannot install is indis-
+      # tinguishable from one that has no gates at all.
+      # See scripts/gate-self-test.mjs.
+      - name: Gate self-test
+        run: pnpm gate-self-test
+
       - name: Lint
         run: pnpm lint
+
+      # packages/core has had `vitest run` since 0d862af, but nothing invoked
+      # it: the root had no test script and this workflow had no test step, so
+      # 15 real assertions sat unrunnable. Before Build, so a failure lands on
+      # the cheaper step.
+      - name: Test
+        run: pnpm test
 
       - name: Build
         run: pnpm build

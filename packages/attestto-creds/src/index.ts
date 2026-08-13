@@ -10,7 +10,7 @@
  * No hardcoded endpoints — consumer must provide all URLs.
  */
 
-import type { IdentityProvider, ResolvedIdentity, ResolveContext } from 'wallet-identity-resolver'
+import type { IdentityProvider, ResolvedIdentity, ResolveContext } from '@attestto/identity-resolver'
 
 export interface AttesttoCredsOptions {
   /** Attestto credential program ID on Solana (required) */
