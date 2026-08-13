@@ -23,8 +23,25 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Runs FIRST and deliberately: it proves the gates below can fail, by
+      # seeding a violation of each one and requiring a non-zero exit. This repo
+      # is the reason that matters. `pnpm install --frozen-lockfile` failed on
+      # the very commit that introduced this workflow, so every step below it
+      # had never executed once. A pipeline that cannot install is indis-
+      # tinguishable from one that has no gates at all.
+      # See scripts/gate-self-test.mjs.
+      - name: Gate self-test
+        run: pnpm gate-self-test
+
       - name: Lint
         run: pnpm lint
+
+      # packages/core has had `vitest run` since 0d862af, but nothing invoked
+      # it: the root had no test script and this workflow had no test step, so
+      # 15 real assertions sat unrunnable. Before Build, so a failure lands on
+      # the cheaper step.
+      - name: Test
+        run: pnpm test
 
       - name: Build
         run: pnpm build

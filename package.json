@@ -21,10 +21,30 @@
   "scripts": {
     "build": "pnpm -r run build",
     "lint": "pnpm -r run lint",
-    "test": "pnpm -r run test"
+    "test": "pnpm -r run test",
+    "gate-self-test": "node scripts/gate-self-test.mjs"
   },
   "devDependencies": {
     "tsup": "^8.0.0",
     "typescript": "^5.4.0"
+  },
+  "gateSelfTest": {
+    "workflow": ".github/workflows/ci.yml",
+    "testScript": "test",
+    "buildScript": "build",
+    "gates": [
+      {
+        "name": "lint",
+        "script": "lint",
+        "seed": "packages/core/src/__gate-self-test__.ts",
+        "content": "export const wrong: number = 'not a number'\n"
+      },
+      {
+        "name": "test",
+        "script": "test",
+        "seed": "packages/core/src/__gate-self-test__.spec.ts",
+        "content": "import { it, expect } from 'vitest'\nit('is a deliberate failure', () => { expect(1).toBe(2) })\n"
+      }
+    ]
   }
 }
