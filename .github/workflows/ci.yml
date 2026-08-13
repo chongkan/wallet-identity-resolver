@@ -13,13 +13,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Node from .nvmrc, so local and CI cannot disagree. They did: this file
+      # pinned Node 20 while `version: latest` resolved to pnpm 11, which
+      # requires Node >= 22.13 and loads `node:sqlite`. Install died with
+      # ERR_UNKNOWN_BUILTIN_MODULE before running a single step. That failure
+      # was invisible until the lockfile was fixed, because install had never
+      # got far enough to reach it.
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
 
+      # Pinned to a major, NOT `latest`. `latest` is how a pipeline that passed
+      # yesterday breaks today without anyone touching it, and pnpm 11 dropping
+      # Node 20 support is exactly that.
       - uses: pnpm/action-setup@v4
         with:
-          version: latest
+          version: 10
 
       - run: pnpm install --frozen-lockfile
 
