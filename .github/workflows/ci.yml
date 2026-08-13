@@ -32,6 +32,15 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The five provider packages type-check against @attestto/identity-resolver's
+      # GENERATED declarations (`dist/index.d.ts`), not against its source, so
+      # `tsc --noEmit` cannot resolve them until core has been built. A fresh
+      # checkout has no dist/, so lint failed here with TS2307 while passing on
+      # any machine that had built once. This is not the full build, which runs
+      # after the tests; it is a prerequisite of linting at all.
+      - name: Build core (the providers type-check against its declarations)
+        run: pnpm --filter @attestto/identity-resolver run build
+
       # Runs FIRST and deliberately: it proves the gates below can fail, by
       # seeding a violation of each one and requiring a non-zero exit. This repo
       # is the reason that matters. `pnpm install --frozen-lockfile` failed on
